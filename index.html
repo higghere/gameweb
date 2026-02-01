@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D Multiplayer Game</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #1a1a1a;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+
+        #login-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        #login-form {
+            background: #333;
+            padding: 2rem;
+            border-radius: 10px;
+            text-align: center;
+            min-width: 300px;
+        }
+
+        #login-form h1 {
+            margin-bottom: 1rem;
+            color: #fff;
+        }
+
+        #login-form input {
+            width: 100%;
+            padding: 0.8rem;
+            margin-bottom: 1rem;
+            border: none;
+            border-radius: 5px;
+            font-size: 1rem;
+            box-sizing: border-box;
+        }
+
+        #login-form button {
+            width: 100%;
+            padding: 0.8rem;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        #login-form button:hover {
+            background: #45a049;
+        }
+
+        #game-screen {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        #gameCanvas {
+            display: block;
+            background: #2d2d2d;
+        }
+
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+
+        #health-bar {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 200px;
+            height: 20px;
+            background: #333;
+            border: 2px solid #555;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        #health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff0000 0%, #ffff00 50%, #00ff00 100%);
+            transition: width 0.3s ease;
+        }
+
+        #stats {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+        }
+
+        #abilities-bar {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        .ability-slot {
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: bold;
+            color: white;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .ability-slot.ready {
+            background: rgba(0, 255, 0, 0.2);
+            border-color: rgba(0, 255, 0, 0.5);
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.3);
+        }
+
+        .ability-slot.cooldown {
+            background: rgba(255, 0, 0, 0.2);
+            border-color: rgba(255, 0, 0, 0.5);
+        }
+
+        .ability-slot .cooldown-timer {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            font-size: 10px;
+            color: #ff6666;
+        }
+
+        .ability-slot .key-hint {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        #particle-effects {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .damage-indicator {
+            position: absolute;
+            color: #ff4444;
+            font-weight: bold;
+            font-size: 18px;
+            animation: damage-float 1s ease-out forwards;
+            pointer-events: none;
+        }
+
+        @keyframes damage-float {
+            0% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+        }
+
+        .ability-effect {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: ability-pulse 0.5s ease-out;
+        }
+
+        .dash-effect {
+            background: radial-gradient(circle, rgba(255, 215, 0, 0.6) 0%, transparent 70%);
+        }
+
+        .grenade-effect {
+            background: radial-gradient(circle, rgba(255, 69, 0, 0.8) 0%, rgba(255, 140, 0, 0.4) 50%, transparent 100%);
+        }
+
+        .shield-effect {
+            background: radial-gradient(circle, rgba(0, 191, 255, 0.4) 0%, transparent 70%);
+            border: 2px solid rgba(0, 191, 255, 0.6);
+        }
+
+        .medkit-effect {
+            background: radial-gradient(circle, rgba(0, 255, 0, 0.6) 0%, transparent 70%);
+        }
+
+        @keyframes ability-pulse {
+            0% {
+                transform: scale(0);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 0;
+            }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .game-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 1rem;
+            border-radius: 5px;
+            font-size: 1.2rem;
+            text-align: center;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Screen -->
+    <div id="login-screen">
+        <form id="login-form">
+            <h1>🎮 2D Multiplayer Game</h1>
+            <input type="text" id="username" placeholder="Enter your username" required>
+            <input type="password" id="password" placeholder="Enter password" required>
+            <button type="submit">Join Game</button>
+            <p style="margin-top: 1rem; font-size: 0.9rem; color: #ccc;">
+                Try: Vanish/Banished or demo/demo or Nalin/NAKSH or NAKSH/Nalin
+            </p>
+        </form>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="game-screen" class="hidden">
+        <canvas id="gameCanvas"></canvas>
+        
+        <!-- UI Overlay -->
+        <div id="ui-overlay">
+            <!-- Health Bar -->
+            <div id="health-bar">
+                <div id="health-fill" style="width: 100%;"></div>
+            </div>
+            
+            <!-- Stats -->
+            <div id="stats">
+                <div>Score: <span id="score">0</span></div>
+                <div>Kills: <span id="kills">0</span></div>
+                <div>Deaths: <span id="deaths">0</span></div>
+            </div>
+            
+            <!-- Instructions -->
+            <div id="instructions">
+                <div><strong>Mini Militia Controls:</strong></div>
+                <div>A/D or ←/→: Move Left/Right</div>
+                <div>W/↑/Space: Jump</div>
+                <div>Mouse: Aim</div>
+                <div>Click: Shoot</div>
+                <div><strong>Abilities:</strong></div>
+                <div>E: Dash</div>
+                <div>Q: Throw Grenade (aim with mouse)</div>
+                <div>Right Click: Grenade trajectory preview</div>
+                <div>Shift: Activate Shield (parry bullets for bullet-time!)</div>
+                <div>F: Use Medkit</div>
+                <div>Double Jump: Press W/↑ twice</div>
+                <div><strong>Special:</strong> Perfect parry triggers bullet-time!</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
